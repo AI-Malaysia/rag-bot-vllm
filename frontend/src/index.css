@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+    .rag-table {
+        @apply w-full border-collapse my-4 text-sm text-left shadow-sm rounded-lg overflow-hidden border border-slate-200;
+    }
+
+    .rag-table thead {
+        @apply bg-slate-50 text-slate-700 font-semibold uppercase tracking-wider text-xs border-b border-slate-200;
+    }
+
+    .rag-table th {
+        @apply px-6 py-3;
+    }
+
+    .rag-table tbody {
+        @apply bg-white divide-y divide-slate-100;
+    }
+
+    .rag-table tr {
+        @apply hover:bg-slate-50/50 transition-colors;
+    }
+
+    .rag-table td {
+        @apply px-6 py-4 whitespace-normal text-slate-600;
+    }
+
+    /* Beam Animation */
+    @keyframes beam-spin {
+        from {
+            transform: rotate(0deg);
+        }
+
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    .animate-beam {
+        animation: beam-spin 2s linear infinite;
+    }
+}

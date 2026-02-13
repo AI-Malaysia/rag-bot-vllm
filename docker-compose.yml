@@ -1,0 +1,86 @@
+version: '3.8'
+
+services:
+  vllm:
+    image: vllm/vllm-openai:latest
+    command:
+      - --model
+      - ${VLLM_MODEL_NAME:-Qwen/Qwen2.5-1.5B-Instruct}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --dtype
+      - bfloat16
+      - --gpu-memory-utilization
+      - "${VLLM_GPU_MEMORY_UTILIZATION:-0.90}"
+      - --max-model-len
+      - "8192"
+      - --enforce-eager
+      - --tensor-parallel-size
+      - "${VLLM_TP_SIZE:-1}"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8000/v1/models"]
+      interval: 30s
+      timeout: 10s
+      retries: 20
+      start_period: 180s
+    ports:
+      - "8001:8000"
+    environment:
+      - HUGGING_FACE_HUB_TOKEN=${HUGGING_FACE_HUB_TOKEN:-}
+      - TIKTOKEN_ENCODINGS_BASE=/tiktoken
+    volumes:
+      - ~/.cache/huggingface:/root/.cache/huggingface
+      - ./data/tiktoken:/tiktoken:ro
+    ipc: host
+    shm_size: "16gb"
+    gpus: all
+
+  chromadb:
+    image: chromadb/chroma:latest
+    ports:
+      - "8002:8000"
+    volumes:
+      - ./data/chroma:/chroma/chroma
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.6
+    ports:
+      - "7700:7700"
+    environment:
+      - MEILI_MASTER_KEY=masterKey
+    volumes:
+      - ./data/meilisearch:/meili_data
+
+  backend:
+    build: ./backend
+    ports:
+      - "8888:8888"
+    environment:
+      - CHROMA_HTTP_ADDR=http://chromadb:8000
+      - MEILI_HTTP_ADDR=http://meilisearch:7700
+      - MEILI_MASTER_KEY=masterKey
+      - VLLM_BASE_URL=http://vllm:8000/v1
+      - VLLM_API_KEY=EMPTY
+      - VLLM_MODEL_NAME=${VLLM_MODEL_NAME:-Qwen/Qwen2.5-1.5B-Instruct}
+      - CHAT_BASE_URL=http://vllm:8000/v1
+      - JUDGE_BASE_URL=http://vllm:8000/v1
+      - CHAT_MODEL=${VLLM_MODEL_NAME:-Qwen/Qwen2.5-1.5B-Instruct}
+      - JUDGE_MODEL=${VLLM_MODEL_NAME:-Qwen/Qwen2.5-1.5B-Instruct}
+
+    depends_on:
+      - vllm
+      - chromadb
+      - meilisearch
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+      - VITE_API_PROXY_TARGET=http://backend:8888
